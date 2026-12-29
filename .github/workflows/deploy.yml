@@ -1,0 +1,11 @@
+name: Deploy to InfinityFree
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deployment not configured
+        run: echo "Configure FTP deployment secrets and action before enabling deployment."

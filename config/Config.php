@@ -13,6 +13,7 @@ final class Config
 
     public static function load(string $projectRoot): void
     {
+        self::$values = [];
         $path = rtrim($projectRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . '.env';
         if (is_file($path) && is_readable($path)) {
             $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
@@ -39,8 +40,8 @@ final class Config
                     $value = substr($value, 1, -1);
                 }
 
+                self::$values[$key] = $value;
                 if (getenv($key) === false) {
-                    self::$values[$key] = $value;
                     putenv($key . '=' . $value);
                     $_ENV[$key] = $value;
                 }
@@ -62,7 +63,7 @@ final class Config
             throw new RuntimeException('Database port configuration is invalid.');
         }
         self::$values['DB_PORT'] = (string)$port;
-        self::$values['DB_CHARSET'] = 'utf8mb4';
+        self::$values['DB_CHARSET'] = self::env('DB_CHARSET', 'utf8mb4');
         self::$values['DB_PASSWORD'] = self::env('DB_PASSWORD', '');
     }
 
@@ -77,8 +78,13 @@ final class Config
     }
 
     private static function env(string $key, string $default): string
-    {
-        $value = getenv($key);
-        return $value === false ? $default : $value;
+{
+    $value = getenv($key);
+
+    if ($value !== false) {
+        return $value;
     }
+
+    return self::$values[$key] ?? $default;
+}
 }

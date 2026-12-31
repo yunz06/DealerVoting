@@ -24,10 +24,10 @@ final class AccountController extends Controller
         $errors = [];
         $success = null;
         if ($request->method() === 'POST') {
-            if (!$this->verifyCsrfToken($request->input('_csrf_token'))) {
+            if (!$this->verifyCsrfToken($request->post('_csrf_token'))) {
                 $errors['_form'] = 'Phiên biểu mẫu đã hết hạn. Vui lòng thử lại.';
             } else {
-                $nameInput = $request->input('full_name', '');
+                $nameInput = $request->post('full_name', '');
                 $name = is_string($nameInput) ? trim($nameInput) : '';
                 $count = preg_match_all('/./us', $name, $unused);
                 if ($count === false || $count < 2 || $count > 150) {
@@ -57,12 +57,12 @@ final class AccountController extends Controller
         $user = Auth::user();
         $errors = [];
         if ($request->method() === 'POST') {
-            if (!$this->verifyCsrfToken($request->input('_csrf_token'))) {
+            if (!$this->verifyCsrfToken($request->post('_csrf_token'))) {
                 $errors['_form'] = 'Phiên biểu mẫu đã hết hạn. Vui lòng thử lại.';
             } else {
-                $current = $request->input('current_password');
-                $new = $request->input('new_password');
-                $confirmation = $request->input('password_confirmation');
+                $current = $request->post('current_password');
+                $new = $request->post('new_password');
+                $confirmation = $request->post('password_confirmation');
                 if (!is_string($current) || !is_string($new) || !is_string($confirmation)) {
                     $errors['_form'] = 'Dữ liệu mật khẩu không hợp lệ.';
                 } elseif ($new === '' || strlen($new) > 72) {

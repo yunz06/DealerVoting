@@ -65,7 +65,7 @@ return static function (Router $router): void {
         if (Config::get('APP_ENV') !== 'local') return Response::text('Not Found', 404);
         try {
             $result = Database::connection()->query('SELECT DATABASE(), 1')->fetch(\PDO::FETCH_NUM);
-            $status = is_array($result) && $result[0] === 'dealer_voting' && (int)$result[1] === 1 ? 'OK' : 'Unavailable';
+            $status = is_array($result) && $result[0] === (string)Config::get('DB_NAME') && (int)$result[1] === 1 ? 'OK' : 'Unavailable';
         } catch (\Throwable $error) {
             Logger::error('Database health check failed.', $error);
             $status = 'Unavailable';

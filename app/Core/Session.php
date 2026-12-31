@@ -25,7 +25,14 @@ final class Session
         ini_set('session.use_trans_sid', '0');
         ini_set('session.cookie_httponly', '1');
         session_name('DEALERVOTINGSESSID');
-        $secure = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+        $https = $_SERVER['HTTPS'] ?? null;
+        $forwardedProto = $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? null;
+        $requestScheme = $_SERVER['REQUEST_SCHEME'] ?? null;
+        $serverPort = (string)($_SERVER['SERVER_PORT'] ?? '');
+        $secure = (is_string($https) && $https !== '' && strtolower($https) !== 'off')
+            || (is_string($forwardedProto) && strtolower(trim(explode(',', $forwardedProto)[0])) === 'https')
+            || (is_string($requestScheme) && strtolower($requestScheme) === 'https')
+            || $serverPort === '443';
         session_set_cookie_params([
             'lifetime' => 0,
             'path' => '/',

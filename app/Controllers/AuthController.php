@@ -35,12 +35,12 @@ final class AuthController extends Controller
             $ipLimiter = new RateLimiter($rateFile, 30, 300);
             if (!$ipLimiter->allowed(hash('sha256', 'login-ip|' . $request->ip())) || !$identifierLimiter->allowed($rateKey)) {
                 $error = 'Quá nhiều lần thử đăng nhập. Vui lòng chờ 5 phút rồi thử lại.';
-            } elseif (!$this->verifyCsrfToken($request->input('_csrf_token'))) {
+            } elseif (!$this->verifyCsrfToken($request->post('_csrf_token'))) {
                 $error = 'Phiên biểu mẫu đã hết hạn. Vui lòng tải lại trang.';
             } else {
                 try {
                     $user = (new AuthenticationRepository(Database::connection()))->findByLogin($login);
-                    $password = $request->input('password', '');
+                    $password = $request->post('password', '');
                     if (!is_array($user) || !is_string($password) || !password_verify($password, (string)$user['password_hash'])) {
                         $error = 'Thông tin đăng nhập không chính xác.';
                     } elseif ($user['status'] !== 'ACTIVE') {
@@ -74,7 +74,7 @@ final class AuthController extends Controller
 
     public function logout(Request $request): Response
     {
-        if ($request->method() !== 'POST' || !$this->verifyCsrfToken($request->input('_csrf_token'))) {
+        if ($request->method() !== 'POST' || !$this->verifyCsrfToken($request->post('_csrf_token'))) {
             return Response::text('Forbidden', 403);
         }
         $userId = filter_var($_SESSION['user_id'] ?? null, FILTER_VALIDATE_INT);
@@ -102,14 +102,14 @@ final class AuthController extends Controller
             $rateKey = hash('sha256', 'register|' . $request->ip());
             if (!$limiter->allowed($rateKey)) {
                 $errors['_form'] = 'Bạn đã gửi quá nhiều yêu cầu đăng ký. Vui lòng thử lại sau.';
-            } elseif (!$this->verifyCsrfToken($request->input('_csrf_token'))) {
+            } elseif (!$this->verifyCsrfToken($request->post('_csrf_token'))) {
                 $errors['_csrf_token'] = 'Phiên biểu mẫu đã hết hạn. Vui lòng thử lại.';
             } else {
                 $validated = RegistrationValidator::validate([
-                    'full_name' => $request->input('full_name'),
-                    'email' => $request->input('email'),
-                    'password' => $request->input('password'),
-                    'password_confirmation' => $request->input('password_confirmation'),
+                    'full_name' => $request->post('full_name'),
+                    'email' => $request->post('email'),
+                    'password' => $request->post('password'),
+                    'password_confirmation' => $request->post('password_confirmation'),
                 ]);
                 $old = ['full_name' => $validated['fullName'], 'email' => $validated['email']];
                 $errors = $validated['errors'];

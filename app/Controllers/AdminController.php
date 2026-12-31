@@ -40,16 +40,16 @@ final class AdminController extends Controller
     public function userAction(Request $request, array $params, string $action): Response
     {
         if ($response = $this->requireRole('OWNER')) return $response;
-        if ($request->method() !== 'POST' || !$this->verifyCsrfToken($request->input('_csrf_token'))) return Response::text('Forbidden', 403);
+        if ($request->method() !== 'POST' || !$this->verifyCsrfToken($request->post('_csrf_token'))) return Response::text('Forbidden', 403);
         $id = filter_var($params['id'] ?? null, FILTER_VALIDATE_INT);
         if ($id === false || $id < 1) return Response::text('Not Found', 404);
         $service = new AccountService(Database::connection());
         try {
             $actorId = (int)Auth::user()['id'];
             if (in_array($action, ['approve', 'reject'], true)) {
-                $service->review($actorId, (int)$id, $action, is_string($request->input('reason', '')) ? $request->input('reason', '') : '');
+                $service->review($actorId, (int)$id, $action, is_string($request->post('reason', '')) ? $request->post('reason', '') : '');
             } elseif ($action === 'suspend') {
-                $service->suspend($actorId, (int)$id, is_string($request->input('reason', '')) ? $request->input('reason', '') : '');
+                $service->suspend($actorId, (int)$id, is_string($request->post('reason', '')) ? $request->post('reason', '') : '');
             } elseif ($action === 'reactivate') {
                 $service->reactivate($actorId, (int)$id);
             } elseif ($action === 'grant-manager') {

@@ -38,12 +38,12 @@ final class PollController extends Controller
         $errors = [];
         $old = ['title' => '', 'description' => '', 'ends_at' => '', 'options' => ['', '']];
         if ($request->method() === 'POST') {
-            if (!$this->verifyCsrfToken($request->input('_csrf_token'))) {
+            if (!$this->verifyCsrfToken($request->post('_csrf_token'))) {
                 $errors['_form'] = 'Phiên biểu mẫu hết hạn. Vui lòng thử lại.';
             } else {
-                $old = $this->pollInput($request);
+                $old = $this->pollInput($request, true);
                 try {
-                    $options = $this->optionsFromInput($request->input('options', []));
+                    $options = $this->optionsFromInput($request->post('options', []));
                     $id = (new PollService(Database::connection()))->create(
                         (int)Auth::user()['id'], $old['title'], $old['description'], $options,
                         $old['ends_at'], (string)Config::get('APP_TIMEZONE', 'Asia/Ho_Chi_Minh')
@@ -95,12 +95,12 @@ final class PollController extends Controller
         $errors = [];
         $old = $this->oldFromPoll($poll, $options);
         if ($request->method() === 'POST') {
-            if (!$this->verifyCsrfToken($request->input('_csrf_token'))) {
+            if (!$this->verifyCsrfToken($request->post('_csrf_token'))) {
                 $errors['_form'] = 'Phiên biểu mẫu hết hạn. Vui lòng thử lại.';
             } else {
-                $old = $this->pollInput($request);
+                $old = $this->pollInput($request, true);
                 try {
-                    $optionInput = $poll['status'] === 'DRAFT' ? $this->optionsFromInput($request->input('options', [])) : [];
+                    $optionInput = $poll['status'] === 'DRAFT' ? $this->optionsFromInput($request->post('options', [])) : [];
                     (new PollService(Database::connection()))->update(
                         (int)Auth::user()['id'], $pollId, $old['title'], $old['description'], $optionInput,
                         $old['ends_at'], (string)Config::get('APP_TIMEZONE', 'Asia/Ho_Chi_Minh')
@@ -118,7 +118,7 @@ final class PollController extends Controller
     public function action(Request $request, array $params, string $action): Response
     {
         if ($response = $this->requireRole('OWNER', 'MANAGER')) return $response;
-        if (!$this->verifyCsrfToken($request->input('_csrf_token'))) return Response::text('Forbidden', 403);
+        if (!$this->verifyCsrfToken($request->post('_csrf_token'))) return Response::text('Forbidden', 403);
         $pollId = $this->id($params);
         try {
             $service = new PollService(Database::connection());
@@ -128,7 +128,7 @@ final class PollController extends Controller
             } elseif ($action === 'close') {
                 $service->close($actorId, $pollId);
             } elseif ($action === 'cancel') {
-                $reason = $request->input('reason', '');
+                $reason = $request->post('reason', '');
                 $service->cancel($actorId, $pollId, is_string($reason) ? $reason : '');
             } else {
                 return Response::text('Not Found', 404);
@@ -143,9 +143,9 @@ final class PollController extends Controller
     public function vote(Request $request, array $params): Response
     {
         if ($response = $this->requireRole('MEMBER')) return $response;
-        if (!$this->verifyCsrfToken($request->input('_csrf_token'))) return Response::text('Forbidden', 403);
+        if (!$this->verifyCsrfToken($request->post('_csrf_token'))) return Response::text('Forbidden', 403);
         $pollId = $this->id($params);
-        $optionId = filter_var($request->input('option_id'), FILTER_VALIDATE_INT);
+        $optionId = filter_var($request->post('option_id'), FILTER_VALIDATE_INT);
         if ($optionId === false || $optionId < 1) {
             Session::flash('error', 'Vui lòng chọn một phương án hợp lệ.');
             return $this->redirect('/polls/' . $pollId);
@@ -178,17 +178,11 @@ final class PollController extends Controller
         if ($response = $this->requireLogin()) return $response;
         $search = $request->input('q', ''); $status = $request->input('status', '');
         $search = is_string($search) ? trim($search) : ''; $status = is_string($status) ? $status : '';
-        return new Response(Page::render('history/index', ['history' => (new PollRepository(Database::connection()))->archivedHistory($search, $status), 'search' => $search, 'status' => $status], 'Lịch sử biểu quyết · Dealer Voting'));
-        $user = Auth::user();
-        $repository = new PollRepository(Database::connection());
-        if (in_array($user['role_code'], ['OWNER', 'MANAGER'], true)) {
-            $history = $repository->administrativeHistory();
-            $admin = true;
-        } else {
-            $history = $repository->memberHistory((int)$user['id']);
-            $admin = false;
-        }
-        return new Response(Page::render('history/index', ['history' => $history, 'admin' => $admin], 'Lịch sử · Dealer Voting'));
+        return new Response(Page::render('history/index', [
+            'history' => (new PollRepository(Database::connection()))->archivedHistory($search, $status),
+            'search' => $search,
+            'status' => $status,
+        ], 'Lịch sử biểu quyết · Dealer Voting'));
     }
 
     public function pollHistory(Request $request, array $params): Response
@@ -207,17 +201,18 @@ final class PollController extends Controller
         return $id !== false && $id !== null && $id > 0 ? $id : 0;
     }
 
-    private function pollInput(Request $request): array
+    private function pollInput(Request $request, bool $fromPost = false): array
     {
-        $options = $request->input('options', []);
+        $read = static fn (string $key, mixed $default = null): mixed => $fromPost ? $request->post($key, $default) : $request->input($key, $default);
+        $options = $read('options', []);
         $clean = [];
         if (is_array($options)) {
             foreach ($options as $option) $clean[] = is_array($option) ? trim((string)($option['label'] ?? '')) : trim((string)$option);
         }
         return [
-            'title' => is_string($request->input('title', '')) ? trim($request->input('title', '')) : '',
-            'description' => is_string($request->input('description', '')) ? trim($request->input('description', '')) : '',
-            'ends_at' => is_string($request->input('ends_at', '')) ? trim($request->input('ends_at', '')) : '',
+            'title' => is_string($read('title', '')) ? trim($read('title', '')) : '',
+            'description' => is_string($read('description', '')) ? trim($read('description', '')) : '',
+            'ends_at' => is_string($read('ends_at', '')) ? trim($read('ends_at', '')) : '',
             'options' => $clean,
         ];
     }

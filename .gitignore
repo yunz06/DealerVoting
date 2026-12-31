@@ -4,5 +4,8 @@
 !/storage/logs/.gitkeep
 /storage/cache/*
 !/storage/cache/.gitkeep
+!/storage/cache/sessions/
+/storage/cache/sessions/*
+!/storage/cache/sessions/.gitkeep
 /storage/uploads/*
 !/storage/uploads/.gitkeep

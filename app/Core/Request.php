@@ -63,4 +63,35 @@ final class Request
         $ip = (string)($this->server['REMOTE_ADDR'] ?? 'unknown');
         return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : 'unknown';
     }
+
+    public function header(string $name): ?string
+    {
+        $normalized = 'HTTP_' . strtoupper(str_replace('-', '_', $name));
+        $value = $this->server[$normalized] ?? null;
+        if (!is_string($value) && $normalized === 'HTTP_AUTHORIZATION') {
+            $value = $this->server['REDIRECT_HTTP_AUTHORIZATION'] ?? null;
+        }
+        if (!is_string($value)) {
+            return null;
+        }
+        $trimmed = trim($value);
+        return $trimmed === '' ? null : $trimmed;
+    }
+
+    public function isSecure(): bool
+    {
+        $https = $this->server['HTTPS'] ?? null;
+        if (is_string($https) && $https !== '' && strtolower($https) !== 'off') {
+            return true;
+        }
+        $forwardedProto = $this->header('X-Forwarded-Proto');
+        if ($forwardedProto !== null && strtolower($forwardedProto) === 'https') {
+            return true;
+        }
+        $scheme = $this->server['REQUEST_SCHEME'] ?? null;
+        if (is_string($scheme) && strtolower($scheme) === 'https') {
+            return true;
+        }
+        return (string)($this->server['SERVER_PORT'] ?? '') === '443';
+    }
 }

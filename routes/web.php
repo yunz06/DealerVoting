@@ -6,6 +6,7 @@ use DealerVoting\App\Controllers\AccountController;
 use DealerVoting\App\Controllers\AdminController;
 use DealerVoting\App\Controllers\AuthController;
 use DealerVoting\App\Controllers\DashboardController;
+use DealerVoting\App\Controllers\OwnerBootstrapController;
 use DealerVoting\App\Controllers\PollController;
 use DealerVoting\App\Core\Database;
 use DealerVoting\App\Core\Logger;
@@ -53,6 +54,11 @@ return static function (Router $router): void {
         $router->post('/admin/users/{id}/' . $action, static fn (Request $request, array $params): Response => $admin->userAction($request, $params, $action));
     }
     $router->get('/admin/audit', static fn (Request $request): Response => $admin->audit($request));
+
+    $bootstrapControllerFile = PROJECT_ROOT . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . 'Controllers' . DIRECTORY_SEPARATOR . 'OwnerBootstrapController.php';
+    if (is_file($bootstrapControllerFile)) {
+        $router->post('/setup/owner', static fn (Request $request): Response => (new OwnerBootstrapController())->store($request));
+    }
 
     $router->get('/health/db', static function (Request $request): Response {
         if (Config::get('APP_ENV') !== 'local') return Response::text('Not Found', 404);

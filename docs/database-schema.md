@@ -1,4 +1,4 @@
-﻿# Database schema
+# Database schema
 
 Schema target: MariaDB 10.4.32 (XAMPP) and compatible MySQL/MariaDB shared hosting. All tables use InnoDB and `utf8mb4_unicode_ci`. Timestamps are UTC by application convention; set the PDO connection/session timezone to `+00:00` when implemented. Snapshots use `LONGTEXT` containing JSON text for MariaDB compatibility.
 
@@ -14,6 +14,7 @@ Schema target: MariaDB 10.4.32 (XAMPP) and compatible MySQL/MariaDB shared hosti
 ### `users`
 
 - `id`: unsigned 64-bit primary key.
+- `username`: nullable VARCHAR(50), added by migration 004, unique when present and compared under `utf8mb4_unicode_ci`.
 - `role_id`: required role reference.
 - `full_name`: display name.
 - `email`: unique under `utf8mb4_unicode_ci`, which compares email values case-insensitively.
@@ -26,7 +27,7 @@ Schema target: MariaDB 10.4.32 (XAMPP) and compatible MySQL/MariaDB shared hosti
 - `last_login_at`: nullable last successful login time.
 - `created_at`, `updated_at`: record creation and update times.
 
-Statuses: `PENDING_APPROVAL`, `ACTIVE`, `REJECTED`, `SUSPENDED`. Role and status are separate. This schema uses portable `VARCHAR` values; application validation must restrict allowed values.
+Statuses: `PENDING_APPROVAL`, `ACTIVE`, `REJECTED`, `SUSPENDED`. Role and status are separate. This schema uses portable `VARCHAR` values; application validation must restrict allowed values. Public registration intentionally does not require email verification; `email_verified_at` remains NULL unless the policy changes.
 
 ### `auth_tokens`
 
@@ -145,9 +146,10 @@ Expected states: `DRAFT`, `OPEN`, `CLOSED`, `CANCELLED`. Managers create/manage 
 2. Create database `dealer_voting` with collation `utf8mb4_unicode_ci`.
 3. Import `001_create_identity_tables.sql`, then `002_create_voting_tables.sql`, then `003_create_history_tables.sql`.
 4. Import `database/seeds/001_seed_roles.sql` after migration 001. `INSERT IGNORE` skips existing role codes; it adds only the three fixed roles, no users or Owner credentials.
-5. Confirm all nine tables exist. Do not re-import the seed after it has run; role codes are unique.
+5. Apply `004_add_username_to_users.sql` only after checking `SHOW COLUMNS FROM users LIKE 'username'` and `SHOW INDEX FROM users WHERE Key_name = 'uq_users_username'`. If the column and unique index already exist, do not run migration 004 again.
+6. Confirm all nine tables exist. Do not re-import the seed after it has run; role codes are unique.
 
-The scripts contain no drop/reset statements. phpMyAdmin import is not a transactional migration runner; if an import stops halfway, inspect tables before retrying. Import migration 002 only after 001, then migration 003 after 002.
+The scripts contain no drop/reset statements. phpMyAdmin import is not a transactional migration runner; if an import stops halfway, inspect tables before retrying. Import migration 002 only after 001, then migration 003 after 002. Migration 004 is additive and must be applied once per database after verifying it is not already present.
 
 ## Future PDO configuration
 
@@ -157,3 +159,8 @@ Expected local fields: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`
 
 DDL uses InnoDB, `utf8mb4_unicode_ci`, standard indexes/foreign keys, `DATETIME`, `LONGTEXT`, and MariaDB-compatible `INSERT IGNORE`; it avoids MySQL JSON, generated columns, checks, triggers, procedures, and MySQL 8-only syntax. Composite target keys `(poll_id, id)` and `(id, poll_id, user_id)` exist before referencing FKs. Production version is unknown; verify InnoDB, collation, DATETIME defaults, and composite FK support on InfinityFree before import. Static review only; not executed against MariaDB or InfinityFree.
 
+
+
+## Username migration 004
+
+Migration `004_add_username_to_users.sql` adds nullable `users.username VARCHAR(50)` with `utf8mb4_unicode_ci` and unique key `uq_users_username`. The local database was confirmed to have this column and unique index on 2026-12-31. Do not reapply it locally. A separate production database must be checked independently before applying migration 004.

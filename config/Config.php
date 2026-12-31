@@ -21,7 +21,7 @@ final class Config
             }
 
             foreach ($lines as $line) {
-                $line = trim($line);
+                $line = trim($line, " \t\n\r\0\x0B\xef\xbb\xbf");
                 if ($line === '' || str_starts_with($line, '#')) {
                     continue;
                 }
@@ -50,6 +50,8 @@ final class Config
         self::$values['APP_ENV'] = self::env('APP_ENV', 'production');
         self::$values['APP_DEBUG'] = self::env('APP_DEBUG', 'false');
         self::$values['APP_URL'] = self::env('APP_URL', '');
+        $timezone = self::env('APP_TIMEZONE', 'Asia/Ho_Chi_Minh');
+        self::$values['APP_TIMEZONE'] = in_array($timezone, \DateTimeZone::listIdentifiers(), true) ? $timezone : 'Asia/Ho_Chi_Minh';
         foreach (['DB_HOST', 'DB_NAME', 'DB_USER'] as $key) {
             if (self::env($key, '') === '') {
                 throw new RuntimeException('Required database configuration is missing.');

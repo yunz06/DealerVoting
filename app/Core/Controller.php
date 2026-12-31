@@ -16,16 +16,7 @@ abstract class Controller
 
     protected function csrfToken(): string
     {
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            session_set_cookie_params([
-                'httponly' => true,
-                'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
-                'samesite' => 'Lax',
-            ]);
-            ini_set('session.use_strict_mode', '1');
-            ini_set('session.use_only_cookies', '1');
-            session_start();
-        }
+        Session::start();
         if (!isset($_SESSION['_csrf_token']) || !is_string($_SESSION['_csrf_token'])) {
             $_SESSION['_csrf_token'] = bin2hex(random_bytes(32));
         }
@@ -34,6 +25,7 @@ abstract class Controller
 
     protected function verifyCsrfToken(mixed $token): bool
     {
+        Session::start();
         return is_string($token) && isset($_SESSION['_csrf_token']) && is_string($_SESSION['_csrf_token'])
             && hash_equals($_SESSION['_csrf_token'], $token);
     }
@@ -41,5 +33,32 @@ abstract class Controller
     protected function escape(mixed $value): string
     {
         return View::escape($value);
+    }
+
+    protected function redirect(string $path): Response
+    {
+        return new Response('', 302, ['Location' => Url::to($path)]);
+    }
+
+    protected function requireLogin(): ?Response
+    {
+        if (Auth::check()) {
+            return null;
+        }
+        Session::flash('error', 'Vui lòng đăng nhập để tiếp tục.');
+        return $this->redirect('/login');
+    }
+
+    protected function requireRole(string ...$roles): ?Response
+    {
+        $user = Auth::user();
+        if ($user === null) {
+            Session::flash('error', 'Vui lòng đăng nhập để tiếp tục.');
+            return $this->redirect('/login');
+        }
+        if (!in_array((string)$user['role_code'], $roles, true)) {
+            return Response::text('Forbidden', 403);
+        }
+        return null;
     }
 }

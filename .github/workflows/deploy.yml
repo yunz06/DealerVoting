@@ -2,10 +2,65 @@ name: Deploy to InfinityFree
 
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Run a dry-run first; set false only after reviewing backup and target path'
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
 
 jobs:
   deploy:
+    name: FTP deployment
     runs-on: ubuntu-latest
     steps:
-      - name: Deployment not configured
-        run: echo "Configure FTP deployment secrets and action before enabling deployment."
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Validate deployment secrets
+        shell: bash
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+        run: |
+          test -n "$FTP_SERVER" || { echo 'Missing FTP_SERVER secret'; exit 1; }
+          test -n "$FTP_USERNAME" || { echo 'Missing FTP_USERNAME secret'; exit 1; }
+          test -n "$FTP_PASSWORD" || { echo 'Missing FTP_PASSWORD secret'; exit 1; }
+          test -n "$FTP_SERVER_DIR" || { echo 'Missing FTP_SERVER_DIR secret'; exit 1; }
+
+      - name: Sync files to hosting
+        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: ${{ secrets.FTP_SERVER_DIR }}
+          protocol: ftp
+          port: 21
+          local-dir: ./
+          dangerous-clean-slate: false
+          dry-run: ${{ inputs.dry_run }}
+          exclude: |
+            **/.git*/**
+            **/.git*
+            **/.env
+            **/.env.*
+            **/vendor/**
+            **/database/**
+            **/docs/**
+            **/tests/**
+            **/scripts/**
+            **/.github/**
+            **/storage/cache/**
+            **/storage/logs/**
+            **/storage/uploads/**
+            **/.phpunit.cache/**
+            **/*.log
+            **/*.sql
+            **/*.md
+            **/.gitignore

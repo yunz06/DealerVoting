@@ -1,6 +1,20 @@
 Options -Indexes
+
+# Permit standard certificate challenge files while blocking other hidden paths.
 <IfModule mod_rewrite.c>
-RewriteEngine On
-RewriteRule ^(app|config|database|routes|storage|tests|docs|scripts|\.github)(/|$) - [F,L,NC]
-RewriteRule (^|/)\. - [F,L]
+    RewriteEngine On
+    RewriteRule ^\.well-known/ - [L]
+    RewriteRule ^(app|config|database|routes|storage|tests|docs|scripts|\.github|vendor)(/|$) - [F,L,NC]
+    RewriteRule (^|/)\.(?!well-known/) - [F,L]
 </IfModule>
+
+# Defense in depth if rewrite rules are unavailable or disabled.
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+<FilesMatch "(?i)^(README\.md|AGENTS\.md|composer\.(json|lock)|phpunit\.xml)$">
+    Require all denied
+</FilesMatch>
+<FilesMatch "(?i)\.(log|sql|bak|backup|dist|ini)$">
+    Require all denied
+</FilesMatch>

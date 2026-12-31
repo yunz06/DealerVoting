@@ -26,20 +26,28 @@ final class Request
 
     public function path(): string
     {
-        $uri = (string)($this->server['REQUEST_URI'] ?? '/');
-        $path = parse_url($uri, PHP_URL_PATH);
-        if (!is_string($path)) {
-            return '/';
+        $route = $this->query['route'] ?? null;
+        if (is_string($route) && $route !== '' && str_starts_with($route, '/')) {
+            $path = $route;
+        } else {
+            $uri = (string)($this->server['REQUEST_URI'] ?? '/');
+            $path = parse_url($uri, PHP_URL_PATH);
+            if (!is_string($path)) {
+                return '/';
+            }
         }
-        if (($path === (string)($this->server['SCRIPT_NAME'] ?? '') || basename($path) === 'index.php') && isset($this->query['route']) && is_string($this->query['route'])) {
-            $path = $this->query['route'];
-        }
+
         $script = str_replace('\\', '/', (string)($this->server['SCRIPT_NAME'] ?? ''));
         $base = rtrim(str_replace('\\', '/', dirname($script)), '/');
-        if ($base !== '' && $base !== '.' && str_starts_with($path, $base . '/')) {
+        if ($base !== '' && $base !== '.' && $base !== '/' && str_starts_with($path, $base . '/')) {
             $path = substr($path, strlen($base));
         } elseif ($base !== '' && $base !== '.' && $path === $base) {
             $path = '/';
+        }
+
+        $path = rawurldecode($path);
+        if (str_contains($path, "\0") || str_contains($path, '\\')) {
+            return '/';
         }
         $path = '/' . trim(preg_replace('#/+#', '/', $path) ?? '/', '/');
         return $path === '//' ? '/' : $path;
@@ -48,5 +56,11 @@ final class Request
     public function input(string $key, mixed $default = null): mixed
     {
         return $this->post[$key] ?? $this->query[$key] ?? $default;
+    }
+
+    public function ip(): string
+    {
+        $ip = (string)($this->server['REMOTE_ADDR'] ?? 'unknown');
+        return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : 'unknown';
     }
 }

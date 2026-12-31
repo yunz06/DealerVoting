@@ -1,4 +1,4 @@
-# Dealer Voting
+﻿# Dealer Voting
 
 Nền tảng PHP 8.2+, MariaDB/MySQL qua PDO, Apache/XAMPP và InfinityFree. Giao diện dùng HTML, CSS, vanilla JavaScript và Bootstrap 5. Không cần Node.js, Composer hay framework.
 
@@ -17,10 +17,10 @@ Nền tảng PHP 8.2+, MariaDB/MySQL qua PDO, Apache/XAMPP và InfinityFree. Gia
 
 ## XAMPP local
 
-1. Đặt project tại `C:\xampp\htdocs\dealervoting`.
+1. Đường dẫn mặc định: `D:\xampp\htdocs\dealervoting`. Nếu Apache dùng DocumentRoot khác, đặt project trong thư mục được cấu hình đó.
 2. Khởi động Apache và MariaDB trong XAMPP.
 3. Tạo database `dealer_voting` với collation `utf8mb4_unicode_ci`; import migration `001`, `002`, `003` theo thứ tự. Import seed roles sau migration `001`.
-4. Sao chép `.env.example` thành `.env`. Dùng cấu hình local:
+4. Sao chép `.env.example` thành `.env`. Ví dụ local:
 
    ```dotenv
    APP_ENV=local
@@ -35,12 +35,12 @@ Nền tảng PHP 8.2+, MariaDB/MySQL qua PDO, Apache/XAMPP và InfinityFree. Gia
    ```
 
 5. Mở `http://localhost/dealervoting/`.
-6. Chạy health check tại `http://localhost/dealervoting/index.php?route=/health/db`. Health check chỉ hoạt động khi `APP_ENV=local`.
+6. Health check: `http://localhost/dealervoting/index.php?route=/health/db`. Chỉ bật khi `APP_ENV=local`.
 
-`.env` nằm trong `.gitignore`. Không dùng thông tin trên cho production. InfinityFree có thể không hỗ trợ environment variables; cấu hình hosting cần xác minh riêng và không được commit.
+`.env` nằm trong `.gitignore`. Không commit secrets. InfinityFree có thể không hỗ trợ environment variables; cần xác minh cách cấu hình riêng trên hosting.
 
 ## HTTP và bảo mật
 
-Router hỗ trợ GET/POST, route parameters, 404 và 405. Không cần URL rewrite: dùng `index.php?route=/path`; route `/` dùng URL project bình thường. `app/Core/Controller` cung cấp CSRF token và method guard cho controller tương lai. Chưa có authentication, phân quyền, đăng ký hoặc voting.
+Router hỗ trợ GET/POST, route parameters, 404 và 405. Không cần rewrite; dùng `index.php?route=/path`. Controller có CSRF token và method guard. Chưa có authentication, phân quyền, đăng ký hoặc voting.
 
-PDO dùng exception mode, native prepared statements, `utf8mb4` và UTC session timezone. Lỗi chi tiết ghi vào `storage/logs/app.log`; người dùng chỉ nhận lỗi chung khi production.
+PDO dùng exception mode, native prepared statements, `utf8mb4` và UTC timezone. Log nằm trong `storage/logs`; production chỉ trả lỗi chung.

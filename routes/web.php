@@ -57,6 +57,7 @@ return static function (Router $router): void {
 
     $bootstrapControllerFile = PROJECT_ROOT . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . 'Controllers' . DIRECTORY_SEPARATOR . 'OwnerBootstrapController.php';
     if (is_file($bootstrapControllerFile)) {
+        $router->get('/setup/owner', static fn (Request $request): Response => (new OwnerBootstrapController())->show($request));
         $router->post('/setup/owner', static fn (Request $request): Response => (new OwnerBootstrapController())->store($request));
     }
 

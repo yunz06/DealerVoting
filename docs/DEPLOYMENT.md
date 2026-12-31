@@ -34,9 +34,9 @@ The workflow uses the maintained `SamKirkland/FTP-Deploy-Action` v4.4.0 release.
 - The first Owner must be created deliberately against the correct target database. Do not create a second Owner.
 - Production compatibility and deployment have not been tested from this packaging environment.
 
-## Creating the first Owner on InfinityFree (one-time HTTP endpoint)
+## Creating the first Owner on InfinityFree (one-time browser form / HTTP endpoint)
 
-Because InfinityFree free hosting does not allow remote MySQL connections or SSH/CLI execution of `scripts/bootstrap-owner.php`, use the temporary one-time `POST /setup/owner` endpoint:
+Because InfinityFree free hosting does not allow remote MySQL connections or SSH/CLI execution of `scripts/bootstrap-owner.php`, and free hosting applies a JavaScript/cookie challenge to non-browser clients (`curl`, `fetch()`), use the temporary one-time setup page in a standard browser over HTTPS:
 
 1. **Ensure database schema & roles exist**: import migrations `001`–`004` (only if `users.username` does not already exist) and `database/seeds/001_seed_roles.sql` via phpMyAdmin in the InfinityFree control panel. Confirm `roles` contains `OWNER`, `MANAGER`, `MEMBER`, and `users` has **no** `OWNER` account yet.
 2. **Generate a strong random token** (at least 32 characters, e.g. 64 hex chars):
@@ -48,31 +48,13 @@ Because InfinityFree free hosting does not allow remote MySQL connections or SSH
    ```ini
    OWNER_BOOTSTRAP_TOKEN=<paste-64-char-random-token>
    ```
-4. **Deploy the application files** (including `app/Controllers/OwnerBootstrapController.php`, `app/Core/Request.php`, and `routes/web.php`).
-5. **Send a `POST` request over HTTPS to `/setup/owner`** with the token in a request header (`X-Bootstrap-Token` or `Authorization: Bearer <token>`) and `full_name`, `email`, `password`, `password_confirmation`. Note that the username is fixed to `dealeradmin`:
-   ```powershell
-   $body = @{
-       full_name             = "Nguyen Van A"
-       email                 = "owner@example.com"
-       password              = "StrongPasswordHere!"
-       password_confirmation = "StrongPasswordHere!"
-   }
-   Invoke-RestMethod -Uri "https://your-domain.infinityfreeapp.com/setup/owner" `
-       -Method Post `
-       -Headers @{ "X-Bootstrap-Token" = "<your-token>" } `
-       -Body $body
-   ```
-   Or using `curl`:
-   ```bash
-   curl -X POST "https://your-domain.infinityfreeapp.com/setup/owner" \
-     -H "X-Bootstrap-Token: <your-token>" \
-     -d "full_name=Nguyen Van A" \
-     --data-urlencode "email=owner@example.com" \
-     --data-urlencode "password=StrongPasswordHere!" \
-     --data-urlencode "password_confirmation=StrongPasswordHere!"
-   ```
-6. **Verify login**: open `/login` and sign in with username `dealeradmin` and the password you set.
+4. **Deploy the application files** (including `app/Controllers/OwnerBootstrapController.php`, `app/Views/auth/bootstrap_owner.php`, `app/Core/Request.php`, and `routes/web.php`).
+5. **Open the temporary setup page in your browser over HTTPS**:
+   - Visit `https://your-domain.infinityfreeapp.com/?route=%2Fsetup%2Fowner`
+   - Enter the `OWNER_BOOTSTRAP_TOKEN` into the `Bootstrap Token (.env)` field, along with `full_name`, `email`, `password`, and `password_confirmation`, then submit the standard HTML form (no `fetch`/XHR). Username is fixed to `dealeradmin`.
+   - API clients without anti-bot challenges may also call `POST /?route=%2Fsetup%2Fowner` over HTTPS with `X-Bootstrap-Token` or `Authorization: Bearer <token>` header (or POST field `bootstrap_token`). Never pass tokens in the URL query string.
+6. **Verify login**: open `/?route=%2Flogin` and sign in with username `dealeradmin` and the password you set.
 7. **Mandatory cleanup immediately after success**:
-   - Even though the endpoint is automatically disabled via `storage/cache/owner-bootstrap.lock` and the database `OWNER` check, **delete `app/Controllers/OwnerBootstrapController.php` from the hosting server** via FTP / File Manager (`routes/web.php` checks `is_file(...)` before registering the route, so deleting the controller file cleanly disables `/setup/owner`).
+   - Even though the endpoint is automatically disabled via `storage/cache/owner-bootstrap.lock` and the database `OWNER` check, **delete `app/Controllers/OwnerBootstrapController.php` and `app/Views/auth/bootstrap_owner.php` from the hosting server** via FTP / File Manager (`routes/web.php` checks `is_file(...)` before registering the route, so deleting the controller file cleanly disables `/setup/owner`).
    - **Remove `OWNER_BOOTSTRAP_TOKEN` from `.env`** on the hosting server.
    - Keep `storage/cache/owner-bootstrap.lock` intact (do not expose `storage/` publicly).

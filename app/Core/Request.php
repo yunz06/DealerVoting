@@ -58,6 +58,16 @@ final class Request
         return $this->post[$key] ?? $this->query[$key] ?? $default;
     }
 
+    public function post(string $key, mixed $default = null): mixed
+    {
+        return $this->post[$key] ?? $default;
+    }
+
+    public function query(string $key, mixed $default = null): mixed
+    {
+        return $this->query[$key] ?? $default;
+    }
+
     public function ip(): string
     {
         $ip = (string)($this->server['REMOTE_ADDR'] ?? 'unknown');
